@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { demoLogin } from '../demoData';
 
 const AuthContext = createContext();
 
@@ -29,19 +30,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Login failed');
-      }
-
-      const data = await response.json();
+      // Use demo login instead of real API call
+      const data = await demoLogin(email, password);
       
       // Store token and user info
       sessionStorage.setItem('mos_token', data.token);

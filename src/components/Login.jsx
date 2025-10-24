@@ -27,14 +27,14 @@ const Login = () => {
 
       const user = result.user;
 
-      // If admin or caregiver, always navigate to UserSettings
-      if (user?.userType === 'ADMIN' || user?.userType === 'CAREGIVER') {
+      // If caregiver, navigate to UserSettings (user management)
+      if (user?.userType === 'CAREGIVER') {
         navigate('/UserSettings');
         setLoading(false);
         return;
       }
 
-      // If resident, always navigate to Home — Home will render active/inactive icons based on permissions
+      // If resident, navigate to Home (reminder view)
       if (user?.userType === 'RESIDENT') {
         navigate('/');
         setLoading(false);
@@ -102,9 +102,15 @@ const Login = () => {
         </form>
         
         <div className="login-footer">
-          <p>Demo-uppgifter:</p>
-          <p><strong>Admin:</strong> admin@mos.test / password123</p>
-          <p><strong>Beware:</strong> resident1@mos.test / password123</p>
+          <p><strong>Demo-inloggningar:</strong></p>
+          <div className="demo-credentials">
+            <div className="demo-user">
+              <strong>Anna (RESIDENT):</strong> anna@demo.com / demo123
+            </div>
+            <div className="demo-user">
+              <strong>Erik (CAREGIVER):</strong> erik@demo.com / demo123
+            </div>
+          </div>
         </div>
       </div>
     </div>

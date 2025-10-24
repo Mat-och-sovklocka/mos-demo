@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
-import "./ReminderList.css";
-import { FaEdit, FaTrash } from "react-icons/fa";
+import "./reminderlist.css";
+import { FaEdit, FaTrash, FaPlus } from "react-icons/fa";
 import { useAuth } from "./contexts/AuthContext";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import homeIcon from "./images/home.png";
-
-// Removed old login function - now using AuthContext
+import { demoReminders } from "./demoData";
 
 const ReminderList = () => {
-  const { user, getAuthHeaders, logout } = useAuth();
+  const { user, logout } = useAuth();
   const isAdminOrCaregiver = user?.userType === 'ADMIN' || user?.userType === 'CAREGIVER';
   const location = useLocation();
   const navigate = useNavigate();
@@ -20,6 +19,14 @@ const ReminderList = () => {
   const [selectedDays, setSelectedDays] = useState([]);
   const [selectedTimes, setSelectedTimes] = useState([]);
   const [modal, setModal] = useState({ show: false, type: '', message: '', onConfirm: null });
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newReminder, setNewReminder] = useState({
+    title: '',
+    description: '',
+    date: '',
+    time: '',
+    category: 'MEAL'
+  });
   const cardRefs = useRef([]);
 
   const days = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
@@ -31,6 +38,8 @@ const ReminderList = () => {
     CLEANING: "cleaning-card",
     SHOWER: "shower-card",
     MEETING: "meeting-card",
+    APPOINTMENT: "meeting-card",
+    OTHER: "other-card"
   };
   const categoryToLabel = {
     MEAL: "Måltider",
@@ -40,16 +49,35 @@ const ReminderList = () => {
     MEETING: "Möte",
     SHOWER: "Dusch",
     CLEANING: "Städning",
+    APPOINTMENT: "Läkarbesök",
     OTHER: "Övrigt",
   };
 
-  // Helper function to extract custom category text and remaining note
+  // Load data from localStorage on component mount
+  useEffect(() => {
+    const storedData = localStorage.getItem('demo_reminders');
+    if (storedData) {
+      setData(JSON.parse(storedData));
+    } else {
+      // Initialize with demo data
+      setData(demoReminders);
+      localStorage.setItem('demo_reminders', JSON.stringify(demoReminders));
+    }
+  }, []);
+
+  // Save data to localStorage whenever data changes
+  useEffect(() => {
+    if (data.length > 0) {
+      localStorage.setItem('demo_reminders', JSON.stringify(data));
+    }
+  }, [data]);
+
+  // Helper functions
   const extractCustomText = (note, category) => {
     if (category !== 'OTHER' || !note) {
       return { customText: null, remainingNote: note };
     }
     
-    // Check if note starts with *customText* format
     const match = note.match(/^\*([^*]+)\*(.*)$/);
     if (match) {
       return {
@@ -61,7 +89,6 @@ const ReminderList = () => {
     return { customText: null, remainingNote: note };
   };
 
-  // Helper function to get category display text
   const getCategoryDisplay = (reminder) => {
     const { customText } = extractCustomText(reminder.note, reminder.category);
     if (customText) {
@@ -70,13 +97,11 @@ const ReminderList = () => {
     return categoryToLabel[reminder.category] || reminder.category;
   };
 
-  // Helper function to get note display text
   const getNoteDisplay = (reminder) => {
     const { remainingNote } = extractCustomText(reminder.note, reminder.category);
     return remainingNote;
   };
 
-  // Helper function to normalize day names to long format for display
   const normalizeDaysForDisplay = (days) => {
     const shortToFull = {
       Mån: "Måndag",
@@ -89,11 +114,9 @@ const ReminderList = () => {
     };
     
     return days.map(day => {
-      // Om det är kort namn, konvertera till långt
       if (shortToFull[day]) {
         return shortToFull[day];
       }
-      // Om det redan är långt namn, behåll det
       return day;
     });
   };
@@ -118,17 +141,17 @@ const ReminderList = () => {
   const recurringReminders = data.filter((r) => r.type === "recurring");
   const currentReminder = data.find((r) => r.id === editingId);
 
-  // 🛠 Central “skicka till backend”-trigger
+  // Sync card heights
   useEffect(() => {
-    // if (data !== reminderData) {
-    //   alert(
-    //     "Skickar uppdaterad lista till backend:\n\n" +
-    //       JSON.stringify(data, null, 2)
-    //   );
-    // }
-  }, [data]);
+    if (cardRefs.current.length === 0) return;
+    const heights = cardRefs.current.map((r) => r?.offsetHeight || 0);
+    const maxHeight = Math.max(...heights);
+    cardRefs.current.forEach((r) => {
+      if (r) r.style.height = `${maxHeight}px`;
+    });
+  }, [data, window.innerWidth]);
 
-  // Mappa fullständiga dag-namn → korta när man öppnar edit för recurring
+  // Map days for editing recurring reminders
   useEffect(() => {
     if (!currentReminder || currentReminder.type !== "recurring") {
       setSelectedDays([]);
@@ -146,73 +169,22 @@ const ReminderList = () => {
       Söndag: "Sön",
     };
 
-    // Gör om till array om det är en sträng
     const daysArray = Array.isArray(currentReminder.days)
       ? currentReminder.days
       : currentReminder.days.split(",").map((d) => d.trim());
 
-    console.log("Original days from reminder:", daysArray);
-
-    // Hantera både korta och långa dagnamn
     const mappedDays = daysArray.map((day) => {
-      // Om det redan är ett kort namn, använd det direkt
       if (["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"].includes(day)) {
         return day;
       }
-      // Annars mappa från långt till kort namn
       return fullToShort[day];
     }).filter(Boolean);
 
-    console.log("Mapped days for selection:", mappedDays);
     setSelectedDays(mappedDays);
-
     setSelectedTimes(currentReminder.times || []);
   }, [editingId]);
 
-  // Synka höjder på kort
-  useEffect(() => {
-    if (cardRefs.current.length === 0) return;
-    const heights = cardRefs.current.map((r) => r?.offsetHeight || 0);
-    const maxHeight = Math.max(...heights);
-    cardRefs.current.forEach((r) => {
-      if (r) r.style.height = `${maxHeight}px`;
-    });
-  }, [data, window.innerWidth]);
-
-  // Hämtar påminnelser från backend - only when user changes (login/logout)
-  const fetchReminders = async () => {
-    if (!user) {
-      setData([]); // Clear data when user logs out
-      return;
-    }
-    
-    try {
-      // Use viewedPatientId when caregiver is viewing patient, otherwise use current user's ID
-      const targetUserId = viewedPatientId || user.id;
-      const response = await fetch(`/api/users/${targetUserId}/reminders`, {
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Server error: ${errorText}`);
-      }
-
-      const reminders = await response.json();
-      setData(reminders);
-    } catch (error) {
-      console.error("Error fetching reminders:", error);
-    }
-  };
-
-  // Refresh when user changes OR when navigating to this page OR when viewedPatientId changes
-  useEffect(() => {
-    if (user) {
-      fetchReminders();
-    }
-  }, [user?.id, viewedPatientId, location.pathname]); // Run when user ID changes OR when viewedPatientId changes OR when pathname changes
-
-  // Hjälpfunktioner
+  // Helper functions
   const formatDate = (iso) => new Date(iso).toLocaleDateString("sv-SE");
   const formatTime = (iso) =>
     new Date(iso).toLocaleTimeString("sv-SE", {
@@ -235,7 +207,7 @@ const ReminderList = () => {
     setSelectedTimes((prev) => prev.filter((_, i) => i !== idx));
   const addTime = () => setSelectedTimes((prev) => [...prev, ""]);
 
-  // Handlers
+  // Delete handlers
   const handleDeleteOnce = async (id) => {
     const rem = data.find((r) => r.id === id);
     const confirmMessage = `Ta bort enstaka påminnelse?\n\nKategori: ${
@@ -244,25 +216,9 @@ const ReminderList = () => {
       rem.dateTime
     )}\n${getNoteDisplay(rem) || ""}`;
 
-    const performDelete = async () => {
-      try {
-        const targetUserId = viewedPatientId || user.id;
-        const response = await fetch(`/api/users/${targetUserId}/reminders/${id}`, {
-          method: 'DELETE',
-          headers: getAuthHeaders(),
-        });
-
-        if (response.ok) {
-          // Only update frontend state after successful API call
-          setData((prev) => prev.filter((r) => r.id !== id));
-          showModal('success', 'Påminnelse har tagits bort!');
-        } else {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error('Error deleting reminder:', error);
-        showModal('error', 'Ett fel uppstod när påminnelsen skulle tas bort.');
-      }
+    const performDelete = () => {
+      setData((prev) => prev.filter((r) => r.id !== id));
+      showModal('success', 'Påminnelse har tagits bort!');
     };
 
     showModal('confirm', confirmMessage, performDelete);
@@ -276,74 +232,32 @@ const ReminderList = () => {
       getNoteDisplay(rem) || ""
     }`;
 
-    const performDelete = async () => {
-      try {
-        const targetUserId = viewedPatientId || user.id;
-        const response = await fetch(`/api/users/${targetUserId}/reminders/${id}`, {
-          method: 'DELETE',
-          headers: getAuthHeaders()
-        });
-
-        if (response.ok) {
-          // Only update frontend state after successful API call
-          setData((prev) => prev.filter((r) => r.id !== id));
-          showModal('success', 'Påminnelse har tagits bort!');
-        } else {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error('Error deleting reminder:', error);
-        showModal('error', 'Ett fel uppstod när påminnelsen skulle tas bort.');
-      }
+    const performDelete = () => {
+      setData((prev) => prev.filter((r) => r.id !== id));
+      showModal('success', 'Påminnelse har tagits bort!');
     };
 
     showModal('confirm', confirmMessage, performDelete);
   };
 
-  const handleEditSubmit = async (e, id) => {
+  // Edit handlers
+  const handleEditSubmit = (e, id) => {
     e.preventDefault();
     const form = e.target;
     const updatedReminder = {
       id,
       type: "once",
       category: currentReminder.category,
-      dateTime: `${form.date.value}T${form.time.value}:00+02:00`, // Add timezone info for OffsetDateTime
+      dateTime: `${form.date.value}T${form.time.value}:00+02:00`,
       note: form.note.value,
     };
 
-
-    try {
-      const targetUserId = viewedPatientId || user.id;
-      const response = await fetch(`/api/users/${targetUserId}/reminders/${id}`, {
-        method: 'PUT',
-        headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(updatedReminder)
-      });
-
-      console.log('Edit response status:', response.status);
-
-      if (response.ok) {
-        const responseData = await response.json();
-        console.log('Edit response data:', responseData);
-        // Only update frontend state after successful API call
-        setData((prev) => prev.map((r) => (r.id === id ? updatedReminder : r)));
-        setEditingId(null);
-        showModal('success', 'Påminnelse har uppdaterats!');
-      } else {
-        const errorText = await response.text();
-        console.error('Edit failed:', response.status, errorText);
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Error updating reminder:', error);
-      showModal('error', 'Ett fel uppstod när påminnelsen skulle uppdateras.');
-    }
+    setData((prev) => prev.map((r) => (r.id === id ? updatedReminder : r)));
+    setEditingId(null);
+    showModal('success', 'Påminnelse har uppdaterats!');
   };
 
-  const handleRecurringSubmit = async (e, id) => {
+  const handleRecurringSubmit = (e, id) => {
     e.preventDefault();
     const shortToFull = {
       Mån: "Måndag",
@@ -363,29 +277,37 @@ const ReminderList = () => {
       note: e.target.note.value,
     };
 
-    try {
-      const targetUserId = viewedPatientId || user.id;
-      const response = await fetch(`/api/users/${targetUserId}/reminders/${id}`, {
-        method: 'PUT',
-        headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(updatedReminder)
-      });
+    setData((prev) => prev.map((r) => (r.id === id ? updatedReminder : r)));
+    setEditingId(null);
+    showModal('success', 'Påminnelse har uppdaterats!');
+  };
 
-      if (response.ok) {
-        // Only update frontend state after successful API call
-        setData((prev) => prev.map((r) => (r.id === id ? updatedReminder : r)));
-        setEditingId(null);
-        showModal('success', 'Påminnelse har uppdaterats!');
-      } else {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Error updating reminder:', error);
-      showModal('error', 'Ett fel uppstod när påminnelsen skulle uppdateras.');
-    }
+  // Create new reminder
+  const handleCreateSubmit = (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const newId = Math.max(...data.map(r => r.id), 0) + 1;
+    
+    const reminder = {
+      id: newId,
+      type: 'once',
+      category: form.category.value,
+      dateTime: `${form.date.value}T${form.time.value}:00+02:00`,
+      note: `${form.title.value} - ${form.description.value}`,
+      userId: user.id,
+      createdBy: user.id
+    };
+
+    setData((prev) => [...prev, reminder]);
+    setShowCreateForm(false);
+    setNewReminder({
+      title: '',
+      description: '',
+      date: '',
+      time: '',
+      category: 'MEAL'
+    });
+    showModal('success', 'Ny påminnelse har skapats!');
   };
 
   return (
@@ -453,6 +375,28 @@ const ReminderList = () => {
         </div>
       )}
 
+      {/* Create new reminder button - only for caregivers */}
+      {user?.userType === 'CAREGIVER' && (
+        <div style={{ marginBottom: '20px', textAlign: 'center' }}>
+          <button
+            onClick={() => setShowCreateForm(true)}
+            className="btn btn-primary"
+            style={{ 
+              backgroundColor: '#667eea', 
+              border: 'none', 
+              padding: '12px 24px',
+              borderRadius: '8px',
+              color: 'white',
+              fontSize: '16px',
+              fontWeight: '600'
+            }}
+          >
+            <FaPlus style={{ marginRight: '8px' }} />
+            Skapa ny påminnelse
+          </button>
+        </div>
+      )}
+
       {/* Enstaka */}
       <section className="reminder-section">
         <h2>Enstaka påminnelser</h2>
@@ -490,24 +434,26 @@ const ReminderList = () => {
                   </p>
                 )}
               </div>
-              <div className="reminder-actions">
-                <FaEdit 
-                  onClick={() => setEditingId(rem.id)} 
-                  title="Redigera påminnelse"
-                  aria-label="Redigera påminnelse"
-                  role="button"
-                  tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                />
-                <FaTrash 
-                  onClick={() => handleDeleteOnce(rem.id)} 
-                  title="Ta bort påminnelse"
-                  aria-label="Ta bort påminnelse"
-                  role="button"
-                  tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                />
-              </div>
+              {user?.userType === 'CAREGIVER' && (
+                <div className="reminder-actions">
+                  <FaEdit 
+                    onClick={() => setEditingId(rem.id)} 
+                    title="Redigera påminnelse"
+                    aria-label="Redigera påminnelse"
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                  />
+                  <FaTrash 
+                    onClick={() => handleDeleteOnce(rem.id)} 
+                    title="Ta bort påminnelse"
+                    aria-label="Ta bort påminnelse"
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -539,36 +485,131 @@ const ReminderList = () => {
                   </p>
                 )}
               </div>
-              <div className="reminder-actions">
-                <FaEdit 
-                  onClick={() => setEditingId(rem.id)} 
-                  title="Redigera påminnelse"
-                  aria-label="Redigera påminnelse"
-                  role="button"
-                  tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                />
-                <FaTrash 
-                  onClick={() => handleDeleteRecurring(rem.id)} 
-                  title="Ta bort påminnelse"
-                  aria-label="Ta bort påminnelse"
-                  role="button"
-                  tabIndex={0}
-                  style={{ cursor: 'pointer' }}
-                />
-              </div>
+              {user?.userType === 'CAREGIVER' && (
+                <div className="reminder-actions">
+                  <FaEdit 
+                    onClick={() => setEditingId(rem.id)} 
+                    title="Redigera påminnelse"
+                    aria-label="Redigera påminnelse"
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                  />
+                  <FaTrash 
+                    onClick={() => handleDeleteRecurring(rem.id)} 
+                    title="Ta bort påminnelse"
+                    aria-label="Ta bort påminnelse"
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         ))}
       </section>
 
-      {/* Overlay + formulär för enstaka */}
+          {/* Create new reminder form */}
+          {showCreateForm && (
+            <>
+              <div className="form-overlay" onClick={() => setShowCreateForm(false)} />
+              <div className="edit-form-container fixed-form">
+                <h3>Skapa ny påminnelse</h3>
+                <form onSubmit={handleCreateSubmit}>
+                  {/* Title */}
+                  <div className="form-row">
+                    <label htmlFor="title">Titel:</label>
+                    <input
+                      id="title"
+                      name="title"
+                      type="text"
+                      value={newReminder.title}
+                      onChange={(e) => setNewReminder({...newReminder, title: e.target.value})}
+                      placeholder="T.ex. Ta medicin"
+                      required
+                    />
+                  </div>
+
+                  {/* Description */}
+                  <div className="form-row">
+                    <label htmlFor="description">Beskrivning:</label>
+                    <input
+                      id="description"
+                      name="description"
+                      type="text"
+                      value={newReminder.description}
+                      onChange={(e) => setNewReminder({...newReminder, description: e.target.value})}
+                      placeholder="T.ex. Morgonmedicin"
+                      required
+                    />
+                  </div>
+
+                  {/* Category */}
+                  <div className="form-row">
+                    <label htmlFor="category">Kategori:</label>
+                    <select
+                      id="category"
+                      name="category"
+                      value={newReminder.category}
+                      onChange={(e) => setNewReminder({...newReminder, category: e.target.value})}
+                      required
+                    >
+                      <option value="MEAL">Måltider</option>
+                      <option value="MEDICATION">Medicinintag</option>
+                      <option value="EXERCISE">Rörelse/Pauser</option>
+                      <option value="REST">Vila/Sömn</option>
+                      <option value="MEETING">Möte</option>
+                      <option value="SHOWER">Dusch</option>
+                      <option value="CLEANING">Städning</option>
+                      <option value="APPOINTMENT">Läkarbesök</option>
+                      <option value="OTHER">Övrigt</option>
+                    </select>
+                  </div>
+
+                  {/* Date and time */}
+                  <div className="form-row two-columns">
+                    <div className="form-group">
+                      <label htmlFor="date">Datum:</label>
+                      <input
+                        id="date"
+                        name="date"
+                        type="date"
+                        value={newReminder.date}
+                        onChange={(e) => setNewReminder({...newReminder, date: e.target.value})}
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="time">Tid:</label>
+                      <input
+                        id="time"
+                        name="time"
+                        type="time"
+                        value={newReminder.time}
+                        onChange={(e) => setNewReminder({...newReminder, time: e.target.value})}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="button-row">
+                    <button type="submit">Skapa</button>
+                    <button type="button" onClick={() => setShowCreateForm(false)}>
+                      Avbryt
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </>
+          )}
+
+      {/* Edit forms for existing reminders */}
       {currentReminder?.type === "once" && (
         <>
           <div className="form-overlay" onClick={() => setEditingId(null)} />
           <div className="edit-form-container fixed-form">
             <form onSubmit={(e) => handleEditSubmit(e, currentReminder.id)}>
-              {/* Datum + Tid */}
               <div className="form-row two-columns">
                 <div className="form-group">
                   <label htmlFor="date">Datum:</label>
@@ -591,7 +632,6 @@ const ReminderList = () => {
                   />
                 </div>
               </div>
-              {/* Notering */}
               <div className="form-row">
                 <label htmlFor="note">Notering:</label>
                 <input
@@ -613,15 +653,11 @@ const ReminderList = () => {
         </>
       )}
 
-      {/* Overlay + formulär för återkommande */}
       {currentReminder?.type === "recurring" && (
         <>
           <div className="form-overlay" onClick={() => setEditingId(null)} />
           <div className="edit-form-container fixed-form">
-            <form
-              onSubmit={(e) => handleRecurringSubmit(e, currentReminder.id)}
-            >
-              {/* Dagar */}
+            <form onSubmit={(e) => handleRecurringSubmit(e, currentReminder.id)}>
               <div className="form-row">
                 <label>Dagar:</label>
                 <div className="day-selector">
@@ -639,7 +675,6 @@ const ReminderList = () => {
                   ))}
                 </div>
               </div>
-              {/* Tider */}
               <div className="form-row">
                 <label>Tider:</label>
                 <div className="time-list">
@@ -668,7 +703,6 @@ const ReminderList = () => {
                   </button>
                 </div>
               </div>
-              {/* Notering */}
               <div className="form-row">
                 <label htmlFor="note">Notering:</label>
                 <input
