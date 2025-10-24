@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Generate PWA Icons</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .icon-preview { display: inline-block; margin: 10px; text-align: center; }
+        canvas { border: 1px solid #ccc; margin: 5px; }
+    </style>
+</head>
+<body>
+    <h1>MOS PWA Icon Generator</h1>
+    <p>This generates placeholder icons for the PWA. In production, you'd use proper design tools.</p>
+    
+    <div id="icons"></div>
+    
+    <script>
+        const sizes = [16, 32, 72, 96, 128, 144, 152, 192, 384, 512];
+        const iconsContainer = document.getElementById('icons');
+        
+        sizes.forEach(size => {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            
+            // Create a simple clock icon
+            const centerX = size / 2;
+            const centerY = size / 2;
+            const radius = size * 0.4;
+            
+            // Background circle
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Clock face
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius * 0.8, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Clock hands
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = size * 0.05;
+            ctx.lineCap = 'round';
+            
+            // Hour hand (pointing to 3)
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX + radius * 0.4, centerY);
+            ctx.stroke();
+            
+            // Minute hand (pointing to 12)
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX, centerY - radius * 0.6);
+            ctx.stroke();
+            
+            // Center dot
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, size * 0.03, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Create download link
+            const link = document.createElement('a');
+            link.download = `icon-${size}x${size}.png`;
+            link.href = canvas.toDataURL();
+            link.textContent = `Download ${size}x${size}`;
+            
+            const div = document.createElement('div');
+            div.className = 'icon-preview';
+            div.appendChild(canvas);
+            div.appendChild(document.createElement('br'));
+            div.appendChild(link);
+            
+            iconsContainer.appendChild(div);
+        });
+    </script>
+</body>
+</html>
