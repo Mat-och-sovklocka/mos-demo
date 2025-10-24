@@ -5,6 +5,14 @@ import { useAuth } from "./contexts/AuthContext";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import homeIcon from "./images/home.png";
 import { demoReminders } from "./demoData";
+import img1 from "./images/img1.png";
+import img2 from "./images/img2.png";
+import img3 from "./images/img3.png";
+import img4 from "./images/img4.png";
+import img5 from "./images/img5.png";
+import img6 from "./images/img6.png";
+import img7 from "./images/img7.png";
+import img8 from "./images/img8.png";
 
 const ReminderList = () => {
   const { user, logout } = useAuth();
@@ -27,7 +35,41 @@ const ReminderList = () => {
     time: '',
     category: 'MEAL'
   });
+  const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(null);
   const cardRefs = useRef([]);
+
+  const images = [
+    { src: img1, alt: "img1" },
+    { src: img2, alt: "img2" },
+    { src: img3, alt: "img3" },
+    { src: img4, alt: "img4" },
+    { src: img5, alt: "img5" },
+    { src: img6, alt: "img6" },
+    { src: img7, alt: "img7" },
+    { src: img8, alt: "img8" },
+  ];
+
+  const labels = [
+    "Måltider",
+    "Medicinintag", 
+    "Rörelse/Pauser",
+    "Vila/Sömn",
+    "Möte",
+    "Dusch",
+    "Städning",
+    "Övrigt",
+  ];
+
+  const categoryMap = [
+    'MEAL',
+    'MEDICATION', 
+    'EXERCISE',
+    'REST',
+    'MEETING',
+    'SHOWER',
+    'CLEANING',
+    'OTHER'
+  ];
 
   const days = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
   const categoryClassMap = {
@@ -282,17 +324,49 @@ const ReminderList = () => {
     showModal('success', 'Påminnelse har uppdaterats!');
   };
 
+  // Handle category image click
+  const handleCategoryClick = (index) => {
+    setSelectedCategoryIndex(index);
+    setNewReminder({...newReminder, category: categoryMap[index]});
+  };
+
   // Create new reminder
   const handleCreateSubmit = (e) => {
     e.preventDefault();
     const form = e.target;
     const newId = Math.max(...data.map(r => r.id), 0) + 1;
     
+    // Convert simplified date selection to actual date
+    const today = new Date();
+    let targetDate = new Date(today);
+    
+    switch (form.date.value) {
+      case 'today':
+        targetDate = new Date(today);
+        break;
+      case 'tomorrow':
+        targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + 1);
+        break;
+      case 'day-after-tomorrow':
+        targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + 2);
+        break;
+      case 'next-week':
+        targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + 7);
+        break;
+      default:
+        targetDate = new Date(today);
+    }
+    
+    const dateString = targetDate.toISOString().split('T')[0];
+    
     const reminder = {
       id: newId,
       type: 'once',
       category: form.category.value,
-      dateTime: `${form.date.value}T${form.time.value}:00+02:00`,
+      dateTime: `${dateString}T${form.time.value}:00+02:00`,
       note: `${form.title.value} - ${form.description.value}`,
       userId: user.id,
       createdBy: user.id
@@ -547,49 +621,67 @@ const ReminderList = () => {
 
                   {/* Category */}
                   <div className="form-row">
-                    <label htmlFor="category">Kategori:</label>
-                    <select
-                      id="category"
-                      name="category"
-                      value={newReminder.category}
-                      onChange={(e) => setNewReminder({...newReminder, category: e.target.value})}
-                      required
-                    >
-                      <option value="MEAL">Måltider</option>
-                      <option value="MEDICATION">Medicinintag</option>
-                      <option value="EXERCISE">Rörelse/Pauser</option>
-                      <option value="REST">Vila/Sömn</option>
-                      <option value="MEETING">Möte</option>
-                      <option value="SHOWER">Dusch</option>
-                      <option value="CLEANING">Städning</option>
-                      <option value="APPOINTMENT">Läkarbesök</option>
-                      <option value="OTHER">Övrigt</option>
-                    </select>
+                    <label>Kategori:</label>
+                    <div className="image-grid">
+                      <div className="row row-spacing">
+                        {images.map((image, index) => {
+                          const isSelected = selectedCategoryIndex === index;
+                          const isDisabled = selectedCategoryIndex !== null && !isSelected;
+
+                          return (
+                            <div key={index} className="col-lg-3 col-md-6">
+                              <div
+                                className={`image-wrapper ${isDisabled ? "disabled" : ""}`}
+                                onClick={() => handleCategoryClick(index)}
+                              >
+                                <img src={image.src} alt={labels[index]} className="image" />
+                                <label
+                                  className={`image-label ${isSelected ? "visible" : ""}`}
+                                >
+                                  {labels[index]}
+                                </label>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Date and time */}
                   <div className="form-row two-columns">
                     <div className="form-group">
                       <label htmlFor="date">Datum:</label>
-                      <input
+                      <select
                         id="date"
                         name="date"
-                        type="date"
                         value={newReminder.date}
                         onChange={(e) => setNewReminder({...newReminder, date: e.target.value})}
                         required
-                      />
+                      >
+                        <option value="">Välj dag</option>
+                        <option value="today">Idag</option>
+                        <option value="tomorrow">Imorgon</option>
+                        <option value="day-after-tomorrow">Övermorgon</option>
+                        <option value="next-week">Nästa vecka</option>
+                      </select>
                     </div>
                     <div className="form-group">
                       <label htmlFor="time">Tid:</label>
-                      <input
+                      <select
                         id="time"
                         name="time"
-                        type="time"
                         value={newReminder.time}
                         onChange={(e) => setNewReminder({...newReminder, time: e.target.value})}
                         required
-                      />
+                      >
+                        <option value="">Välj tid</option>
+                        <option value="08:00">🌅 Morgon (8:00)</option>
+                        <option value="12:00">🍽️ Lunch (12:00)</option>
+                        <option value="18:00">🍽️ Middag (18:00)</option>
+                        <option value="21:00">🌙 Kväll (21:00)</option>
+                        <option value="22:00">💤 Läggdags (22:00)</option>
+                      </select>
                     </div>
                   </div>
 

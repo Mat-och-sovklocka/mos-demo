@@ -104,12 +104,26 @@ const Login = () => {
         <div className="login-footer">
           <p><strong>Demo-inloggningar:</strong></p>
           <div className="demo-credentials">
-            <div className="demo-user">
-              <strong>Anna (RESIDENT):</strong> anna@demo.com / demo123
-            </div>
-            <div className="demo-user">
-              <strong>Erik (CAREGIVER):</strong> erik@demo.com / demo123
-            </div>
+            <button 
+              type="button"
+              className="demo-login-btn"
+              onClick={() => {
+                setEmail('anna@demo.com');
+                setPassword('demo123');
+              }}
+            >
+              👤 Anna (RESIDENT)
+            </button>
+            <button 
+              type="button"
+              className="demo-login-btn"
+              onClick={() => {
+                setEmail('erik@demo.com');
+                setPassword('demo123');
+              }}
+            >
+              👨‍⚕️ Erik (CAREGIVER)
+            </button>
           </div>
         </div>
       </div>
